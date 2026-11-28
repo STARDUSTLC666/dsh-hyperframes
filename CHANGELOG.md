@@ -1,5 +1,10 @@
 # 更新记录
 
+## 0.14.6 (2026-11-28)
+
+- 窄屏下可直接点击刷新项目。生成的视频模板使用系统字体回退，含中文的标题和正文可通过官方严格校验并导出 MP4。
+- Keep the refresh action in view on narrow screens. Use system font fallback in generated compositions so Chinese text passes strict validation and renders to MP4.
+
 ## 0.14.5 (2026-11-28)
 
 - 更新详情页现在会保留较新检查的结果，慢轮询返回时不再把版本或任务状态退回旧值。
