@@ -1,5 +1,12 @@
 # 更新记录
 
+## 0.14.7 (2026-12-01)
+
+- 「有未保存的修改」弹窗里的「保存后继续」与「保存工程」使用同一套校验：标题为空或时长超出 3–30 秒时按钮不可用并显示原因，不会写入无效工程。
+- 输入法选字时按 Esc 不再清空工程搜索框。
+- Save and continue in the unsaved-changes dialog now uses the same validation as Save project. It stays disabled and explains why when the title is empty or the duration is outside 3–30 seconds.
+- Pressing Escape while an input method is composing no longer clears the project search.
+
 ## 0.14.6 (2026-11-28)
 
 - 窄屏下可直接点击刷新项目。生成的视频模板使用系统字体回退，含中文的标题和正文可通过官方严格校验并导出 MP4。
