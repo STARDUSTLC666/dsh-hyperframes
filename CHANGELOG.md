@@ -1,5 +1,10 @@
 # 更新记录
 
+## 0.14.9 (2026-12-03)
+
+- 修复 0.14.8 在真实 DSH 中播放、下载 MP4 及读取素材或工程 ZIP 时返回 HTTP 400。保留既有下载 URL；JSON 操作改用独立的流式 POST 路由。如果升级时工作台已打开，请刷新一次。
+- Restore MP4, asset and source downloads on the DSH HTTP bridge. Existing download links are unchanged; JSON operations and uploads keep streaming on separate POST routes. Reload an open workbench after upgrading.
+
 ## 0.14.8 (2026-12-02)
 
 - 与 Remotion 同步共享媒体工作台：限制 JSON 读取和预览等待、校验损坏工程记录、在注册失败时释放资源，并让导演台字幕与实际场景一致。宿主要求保持 `>=0.2.2-rc.3`。
