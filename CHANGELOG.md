@@ -1,5 +1,10 @@
 # 更新记录
 
+## 0.14.8 (2026-12-02)
+
+- 与 Remotion 同步共享媒体工作台：限制 JSON 读取和预览等待、校验损坏工程记录、在注册失败时释放资源，并让导演台字幕与实际场景一致。宿主要求保持 `>=0.2.2-rc.3`。
+- Sync the shared workbench fixes for bounded JSON reads, preview deadlines, damaged project records, cleanup and director captions. The host requirement is unchanged.
+
 ## 0.14.7 (2026-12-01)
 
 - 「有未保存的修改」弹窗里的「保存后继续」与「保存工程」使用同一套校验：标题为空或时长超出 3–30 秒时按钮不可用并显示原因，不会写入无效工程。
