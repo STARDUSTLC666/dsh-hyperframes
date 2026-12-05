@@ -112,8 +112,8 @@ export class MediaWorkbench {
     return { ready, version, node: process.version, hint: this.engine === 'hyperframes' ? '首次下载官方 CLI；Windows 使用官方专用渲染浏览器，其他系统优先复用 Chrome。还需 PATH 中的 FFmpeg 和 FFprobe。可用 HYPERFRAMES_BROWSER_PATH 指定已有浏览器；下载代理沿用系统设置；浏览器下载受限时可先手动安装。' : '首次下载官方 CLI 与官方专用渲染浏览器（chrome-headless-shell）。可用 REMOTION_BROWSER_EXECUTABLE 指定本机浏览器。Remotion 使用官方许可证：https://www.remotion.dev/license' }
   }
   job(id: string): MediaJob { const job = this.jobs.get(mediaId(id)); if (!job) throw new MediaError('任务不存在或 DSH 已重启。工程仍保留，请检查成品后重新操作。', 'JOB_NOT_FOUND'); return structuredClone(job.view) }
-  private logLine(job: RunningJob, rawLine: string): void {
-    const line = clean(rawLine)
+  private logLine(job: RunningJob, rawLine: string, truncated = false): void {
+    const line = clean(rawLine, truncated)
     if (!line) return
     const normalize = (value: string) => value.replace(/^[◓◑◒◐]\s*/, '').replace(/[. ]+$/, '')
     if (normalize(line) === normalize(job.view.lines.at(-1) || '')) return
@@ -142,35 +142,61 @@ export class MediaWorkbench {
       let outputError: MediaError | undefined
       const outputLimit = () => {
         if (outputError) return
-        outputError = new MediaError('官方命令输出超过诊断缓冲上限，任务已停止；工程已保留。', 'CLI_OUTPUT_LIMIT')
+        outputError = new MediaError('官方命令的协议输出超过捕获上限，任务已停止；工程已保留。', 'CLI_OUTPUT_LIMIT')
         this.stopChild(job)
       }
       const attachStream = (stream: NodeJS.ReadableStream | null, isStdout: boolean) => {
         if (!stream) return () => {}
         const decoder = new StringDecoder('utf8')
+        const capture = isStdout && options.captureStdout
+        const diagnosticLimit = 4 * 1024
         let pending = ''
-        const emit = (rawLine: string) => {
-          if (outputError) return
-          if (rawLine.length > 64 * 1024) { outputLimit(); return }
-          if (isStdout && options.captureStdout) {
-            capturedChars += rawLine.length + (capturedStdout.length ? 1 : 0)
-            if (capturedChars > 256 * 1024) { outputLimit(); return }
-            capturedStdout.push(rawLine)
+        let truncated = false
+        let skipLF = false
+        const append = (text: string) => {
+          if (!text) return
+          if (capture) {
+            const size = capturedChars + (capturedStdout.length ? 1 : 0) + pending.length + text.length
+            if (size > 256 * 1024) { pending = ''; outputLimit(); return }
+            pending += text
+          } else if (!truncated) {
+            const remaining = diagnosticLimit - pending.length
+            pending += text.slice(0, remaining)
+            if (text.length > remaining) truncated = true
           }
-          if (!rawLine.startsWith(BROWSER_PATH_MARKER)) this.logLine(job, rawLine)
         }
-        stream.on('data', (chunk: Buffer | string) => {
+        const emit = () => {
           if (outputError) return
-          pending += typeof chunk === 'string' ? chunk : decoder.write(chunk)
-          const parts = pending.split(/\r\n|\n|\r/)
-          pending = parts.pop() ?? ''
-          for (const part of parts) { emit(part); if (outputError) break }
-          if (pending.length > 64 * 1024) outputLimit()
-          if (outputError) pending = ''
-        })
+          if (capture) {
+            capturedChars += pending.length + (capturedStdout.length ? 1 : 0)
+            if (capturedChars > 256 * 1024) { pending = ''; outputLimit(); return }
+            capturedStdout.push(pending)
+          }
+          if (!pending.startsWith(BROWSER_PATH_MARKER)) {
+            this.logLine(job, pending.slice(0, diagnosticLimit), truncated || pending.length > diagnosticLimit)
+          }
+          pending = ''; truncated = false
+        }
+        const consume = (text: string) => {
+          if (!text || outputError) return
+          let start = skipLF && text.startsWith('\n') ? 1 : 0
+          skipLF = false
+          const endings = /\r\n|\n|\r/g
+          endings.lastIndex = start
+          let match: RegExpExecArray | null
+          while ((match = endings.exec(text))) {
+            append(text.slice(start, match.index))
+            emit()
+            if (outputError) return
+            start = endings.lastIndex
+            skipLF = match[0] === '\r' && start === text.length
+          }
+          append(text.slice(start))
+        }
+        stream.on('data', (chunk: Buffer | string) => consume(typeof chunk === 'string' ? chunk : decoder.write(chunk)))
         return () => {
-          pending += decoder.end()
-          if (pending) { emit(pending); pending = '' }
+          consume(decoder.end())
+          if (pending || truncated) emit()
         }
       }
       const flushStdout = attachStream(child.stdout, true)
