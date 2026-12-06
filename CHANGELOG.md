@@ -1,5 +1,14 @@
 # 更新记录
 
+## 0.14.10 (2026-12-06)
+
+- 支持 DSH 0.2.2-rc.1，最低宿主版本从 rc.3 放宽到 rc.1。设置了 `HYPERFRAMES_CHROME_SANDBOX` 时会传给官方 CLI，未设置时保持官方默认。
+- 官方命令输出超长的一行时只保留开头部分，运行记录里标注「日志已截断」，不再把整行缓存在内存中。协议输出超过 256 Ki 字符时停止任务并保留工程。
+- 日志脱敏也覆盖被截断的凭据和只含 token 的链接（如 `https://TOKEN@github.com/...`）。
+- Support DSH 0.2.2-rc.1; the minimum host drops from rc.3 to rc.1. `HYPERFRAMES_CHROME_SANDBOX` is passed to the official CLI when set; otherwise the official default applies.
+- An over-long output line from an official command keeps only its beginning, marked as truncated in the run log, instead of being buffered whole in memory. Captured protocol output above 256 Ki characters stops the job and keeps the project.
+- Log redaction also covers truncated credentials and token-only URLs such as `https://TOKEN@github.com/...`.
+
 ## 0.14.9 (2026-12-03)
 
 - 修复 0.14.8 在真实 DSH 中播放、下载 MP4 及读取素材或工程 ZIP 时返回 HTTP 400。保留既有下载 URL；JSON 操作改用独立的流式 POST 路由。如果升级时工作台已打开，请刷新一次。
