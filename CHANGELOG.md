@@ -1,5 +1,10 @@
 # 更新记录
 
+## 0.14.11 (2026-12-12)
+
+- 关闭本插件的自动检查时，同时取消排队与进行中的后台检查，忽略迟到结果。手动检查和其他插件不受影响；重启时保留完整的插件更新缓存并跳过损坏记录。
+- Cancel queued and in-flight background checks per plugin without interrupting manual checks or other plugins. Keep the complete update cache across restarts and skip malformed records.
+
 ## 0.14.10 (2026-12-06)
 
 - 支持 DSH 0.2.2-rc.1，最低宿主版本从 rc.3 放宽到 rc.1。设置了 `HYPERFRAMES_CHROME_SANDBOX` 时会传给官方 CLI，未设置时保持官方默认。
