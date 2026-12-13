@@ -2,9 +2,9 @@
 
 # HyperFrames
 
-> **在 DeepSeek Harness 中用 HTML / GSAP 创作、预演并导出高清 MP4 视频。**
+> **用熟悉的 HTML 和 GSAP 给页面元素做动画，再把它们导出为视频。**
 
-内置 **OP-DSH 非线性多轨实体导演台**、官方 HyperFrames 技能与模板库，支持 Studio 预览、本地渲染与可编辑工程归档。
+在 DeepSeek Harness 中选一个 HyperFrames 模板，将图片、文字和音频排进时间轴。打开 Studio 检查各段的节奏，在本机渲染 MP4，并保留工程供下次修改。需要 DSH `>=0.2.2-rc.1`。
 
 [![npm](https://img.shields.io/npm/v/dsh-hyperframes)](https://www.npmjs.com/package/dsh-hyperframes) [![downloads](https://raw.githubusercontent.com/STARDUSTLC666/dsh-suite/npm-downloads/assets/dsh-hyperframes-downloads.svg)](https://www.npmjs.com/package/dsh-hyperframes) [![total downloads](https://raw.githubusercontent.com/STARDUSTLC666/dsh-suite/npm-downloads/assets/dsh-hyperframes-total-downloads.svg)](https://www.npmjs.com/package/dsh-hyperframes)
 

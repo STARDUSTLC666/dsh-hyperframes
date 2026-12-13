@@ -2,9 +2,9 @@
 
 # HyperFrames
 
-> **Create, preview, and export HD MP4 videos from HTML / GSAP inside DeepSeek Harness.**
+> **Animate HTML elements with GSAP and turn the result into a video.**
 
-Ships with the **OP-DSH Hardware Multi-Track Director Console**, official HyperFrames skills, starter templates, Studio preview, local MP4 rendering, and editable source archives.
+Start with a HyperFrames template in DeepSeek Harness. Arrange images, text and audio on the timeline, check the timing in Studio and render an MP4 locally. Keep the editable project for the next revision. Requires DSH `>=0.2.2-rc.1`.
 
 [![npm](https://img.shields.io/npm/v/dsh-hyperframes)](https://www.npmjs.com/package/dsh-hyperframes) [![downloads](https://raw.githubusercontent.com/STARDUSTLC666/dsh-suite/npm-downloads/assets/dsh-hyperframes-downloads.svg)](https://www.npmjs.com/package/dsh-hyperframes) [![total downloads](https://raw.githubusercontent.com/STARDUSTLC666/dsh-suite/npm-downloads/assets/dsh-hyperframes-total-downloads.svg)](https://www.npmjs.com/package/dsh-hyperframes)
 
