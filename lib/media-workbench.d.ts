@@ -12,6 +12,9 @@ interface MediaJob {
     url?: string;
     output?: string;
 }
+/** The node_modules folder holding the hyperframes installed with this plugin, when it is the version the workbench pins and carries the
+ *  pinned gsap; null when there is none, and the workbench then downloads them into its runtime folder on prepare as before. */
+export declare function installedHyperframes(): string | null;
 export declare class MediaWorkbench {
     readonly engine: MediaEngine;
     readonly store: MediaStore;
@@ -20,10 +23,14 @@ export declare class MediaWorkbench {
     private jobs;
     private starting;
     private disposed;
+    /** node_modules with the engine already installed (hyperframes only); null: download it into runtime on prepare. */
+    readonly installed: string | null;
     constructor(engine: MediaEngine, root?: string, options?: {
         trashPath?: TrashPathFn;
         trashPaths?: TrashPathsFn;
+        installed?: string | null;
     });
+    private modules;
     private explicitBrowserEnv;
     private setStage;
     private safeRemoveRunDir;
@@ -34,6 +41,7 @@ export declare class MediaWorkbench {
         version: string;
         node: string;
         hint: string;
+        installed: boolean;
     }>;
     job(id: string): MediaJob;
     private logLine;

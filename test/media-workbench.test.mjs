@@ -1,11 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, mkdir, writeFile, readFile, stat, rm, symlink, readdir } from 'node:fs/promises'
+import { mkdtemp, mkdir, writeFile, readFile, stat, rm, symlink, readdir, realpath } from 'node:fs/promises'
+import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve, dirname, relative, isAbsolute } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { unzipSync } from 'fflate'
 import { MediaStore } from '../lib/media-store.js'
-import { MediaWorkbench, installMediaWorkbench } from '../lib/media-workbench.js'
+import { MediaWorkbench, installMediaWorkbench, installedHyperframes } from '../lib/media-workbench.js'
 import { projectSources, validateFields, MEDIA_VERSIONS } from '../lib/media-templates.js'
 const testRoot = dirname(fileURLToPath(import.meta.url))
 const fields = { template: 'title', title: '清晰交付', body: '编辑、预览、导出。', format: 'landscape', duration: 3 }
@@ -644,4 +645,36 @@ test('trashCorrupted exposes corruptedProjects in list, refuses healthy projects
   assert.equal(after.value.corruptedCount, undefined)
   assert.equal(after.value.corruptedProjects, undefined)
   assert.deepEqual(after.value.projects.map(p => p.id), [healthy.id])
+})
+
+test('without hyperframes installed beside the plugin at the pinned version, the workbench downloads it as before', () => {
+  assert.equal(installedHyperframes(), null, 'this plugin does not depend on hyperframes ' + MEDIA_VERSIONS.hyperframes)
+})
+
+test('with the hyperframes installed with the plugin, prepare downloads no CLI and runs and renders with that one', async t => {
+  const { root, store } = await fixture(t, 'hyperframes')
+  const installed = join(root, 'installed', 'node_modules'), pkg = join(installed, 'hyperframes'), gsap = join(pkg, 'dist/vendor/npm/gsap@' + MEDIA_VERSIONS.gsap + '/dist/gsap.min.js')
+  await mkdir(join(pkg, 'bin'), { recursive: true }); await mkdir(dirname(gsap), { recursive: true })
+  await writeFile(join(pkg, 'package.json'), JSON.stringify({ version: MEDIA_VERSIONS.hyperframes })); await writeFile(gsap, '/* carried gsap */')
+  const w = new MediaWorkbench('hyperframes', root, { installed }); t.after(() => w.dispose())
+  const browser = join(root, 'configured-browser.exe'); await writeFile(browser, 'fixture executable')
+  const before = process.env.HYPERFRAMES_BROWSER_PATH; process.env.HYPERFRAMES_BROWSER_PATH = browser
+  t.after(() => { if (before === undefined) delete process.env.HYPERFRAMES_BROWSER_PATH; else process.env.HYPERFRAMES_BROWSER_PATH = before })
+  const calls = [], seen = {}
+  w.run = async (_job, file, args, cwd) => {
+    calls.push([file, args])
+    if (args[1] === 'init') await mkdir(args[2], { recursive: true })
+    if (args[1] === 'lint') seen.run = [await readFile(join(cwd, 'vendor/gsap.min.js'), 'utf8'), await realpath(join(cwd, 'node_modules'))]
+  }
+  const job = await w.start('prepare'), result = await finished(w, job.id)
+  assert.equal(result.state, 'done', JSON.stringify(result))
+  assert.equal(calls.some(([, args]) => args.includes('install')), false, 'no npm install')
+  assert.ok(calls.some(([, args]) => args[0] === join(pkg, 'bin/hyperframes.mjs') && args[1] === '--version'), 'checks the installed CLI')
+  const env = await w.environment()
+  assert.deepEqual([env.ready, env.installed], [true, true])
+  assert.equal(existsSync(join(w.runtime, 'node_modules')), false, 'nothing installed beside it')
+  const p = await store.create(fields), render = await w.start('render', p.id, p.revision), end = await finished(w, render.id)
+  const init = calls.find(([, args]) => args[1] === 'init')
+  assert.ok(init, JSON.stringify(end)); assert.equal(init[1][0], join(pkg, 'bin/hyperframes.mjs'))
+  assert.deepEqual(seen.run, ['/* carried gsap */', await realpath(installed)], 'the run gets the gsap hyperframes carries and its node_modules')
 })
