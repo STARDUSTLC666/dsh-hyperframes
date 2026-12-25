@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { spawn, execFile, type ChildProcess } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { mkdir, readFile, writeFile, stat, lstat, symlink, copyFile, open, unlink, realpath, rm } from 'node:fs/promises'
 import { cpus } from 'node:os'
 import { basename, dirname, join, toNamespacedPath } from 'node:path'
@@ -61,6 +62,24 @@ async function freePort(): Promise<number> {
 /** Restrict all servers in our renderer child to loopback using Node's public API. */
 const LOOPBACK = `const net=require('node:net');const listen=net.Server.prototype.listen;net.Server.prototype.listen=function(...args){if(args[0]&&typeof args[0]==='object'&&'port'in args[0])args[0]={...args[0],host:'127.0.0.1'};else if(typeof args[0]==='number'){if(typeof args[1]==='string')args[1]='127.0.0.1';else args.splice(1,0,'127.0.0.1')}return listen.apply(this,args)};\n`
 
+const HYPERFRAMES_CLI = 'bin/hyperframes.mjs'
+const CARRIED_GSAP = 'dist/vendor/npm/gsap@' + MEDIA_VERSIONS.gsap + '/dist/gsap.min.js'
+
+/** Resolve from the plugin, never from the currently open video project. */
+export function installedHyperframes(from = import.meta.url): string | null {
+  try {
+    const path = createRequire(from).resolve('hyperframes/package.json')
+    const pkg = JSON.parse(readFileSync(path, 'utf8'))
+    if (pkg.name !== 'hyperframes' || pkg.version !== MEDIA_VERSIONS.hyperframes) return null
+    const dir = dirname(path)
+    for (const file of [HYPERFRAMES_CLI, CARRIED_GSAP]) {
+      const info = statSync(join(dir, file))
+      if (!info.isFile() || !info.size) return null
+    }
+    return dir
+  } catch { return null }
+}
+
 export class MediaWorkbench {
   readonly store: MediaStore
   readonly route: string
@@ -68,7 +87,17 @@ export class MediaWorkbench {
   private jobs = new Map<string, RunningJob>()
   private starting = new Set<MediaJob['kind']>()
   private disposed = false
-  constructor(readonly engine: MediaEngine, root?: string, options?: { trashPath?: TrashPathFn; trashPaths?: TrashPathsFn }) { this.store = new MediaStore(engine, root, options); this.route = '/api/dsh-' + engine + '/workbench'; this.runtime = join(this.store.root, 'runtime') }
+  /** Optional preinstalled HyperFrames package, including its pinned copy of GSAP. */
+  readonly installed: string | null
+  constructor(readonly engine: MediaEngine, root?: string, options?: { trashPath?: TrashPathFn; trashPaths?: TrashPathsFn; installed?: string | null }) {
+    this.store = new MediaStore(engine, root, options)
+    this.route = '/api/dsh-' + engine + '/workbench'
+    this.runtime = join(this.store.root, 'runtime')
+    this.installed = engine === 'hyperframes' ? options?.installed ?? null : null
+  }
+  private packageDir(): string {
+    return this.installed ?? join(this.runtime, 'node_modules', this.engine === 'hyperframes' ? 'hyperframes' : '@remotion/cli')
+  }
   private explicitBrowserEnv(): string {
     return (this.engine === 'hyperframes' ? process.env.HYPERFRAMES_BROWSER_PATH : process.env.REMOTION_BROWSER_EXECUTABLE)?.trim() || ''
   }
@@ -98,18 +127,18 @@ export class MediaWorkbench {
     if (!(await stat(file)).isFile()) throw new MediaError('浏览器文件不存在，请重新准备环境。', 'BROWSER_MISSING')
     return file
   }
-  async environment(): Promise<{ ready: boolean; version: string; node: string; hint: string }> {
+  async environment(): Promise<{ ready: boolean; version: string; node: string; hint: string; installed: boolean }> {
     const version = MEDIA_VERSIONS[this.engine]
     let ready = false
     try {
-      const pkg = JSON.parse(await readFile(join(this.runtime, 'node_modules', this.engine === 'hyperframes' ? 'hyperframes' : '@remotion/cli', 'package.json'), 'utf8'))
+      const pkg = JSON.parse(await readFile(join(this.packageDir(), 'package.json'), 'utf8'))
       const stamp = JSON.parse(await readFile(join(this.runtime, 'ready.json'), 'utf8'))
       const file = await this.browserFile(stamp.browserPath)
       const explicit = this.explicitBrowserEnv()
       const configured = explicit ? await realpath(explicit).catch(() => '') : ''
-      ready = pkg.version === version && stamp.version === version && (this.engine !== 'hyperframes' || (stamp.prerequisites === 2 && (process.platform !== 'win32' || /^chrome-headless-shell\.exe$/i.test(basename(file)) || configured === file)))
+      ready = !!stamp.installed === !!this.installed && pkg.version === version && stamp.version === version && (this.engine !== 'hyperframes' || (stamp.prerequisites === 2 && (process.platform !== 'win32' || /^chrome-headless-shell\.exe$/i.test(basename(file)) || configured === file)))
     } catch {}
-    return { ready, version, node: process.version, hint: this.engine === 'hyperframes' ? '首次下载官方 CLI；Windows 使用官方专用渲染浏览器，其他系统优先复用 Chrome。还需 PATH 中的 FFmpeg 和 FFprobe。可用 HYPERFRAMES_BROWSER_PATH 指定已有浏览器；下载代理沿用系统设置；浏览器下载受限时可先手动安装。' : '首次下载官方 CLI 与官方专用渲染浏览器（chrome-headless-shell）。可用 REMOTION_BROWSER_EXECUTABLE 指定本机浏览器。Remotion 使用官方许可证：https://www.remotion.dev/license' }
+    return { ready, version, node: process.version, installed: !!this.installed, hint: this.engine === 'hyperframes' ? (this.installed ? '已找到匹配版本的官方 CLI 和 GSAP，无需重复下载。' : '首次下载官方 CLI；') + 'Windows 使用官方专用渲染浏览器，其他系统优先复用 Chrome。还需 PATH 中的 FFmpeg 和 FFprobe。可用 HYPERFRAMES_BROWSER_PATH 指定已有浏览器；下载代理沿用系统设置；浏览器下载受限时可先手动安装。' : '首次下载官方 CLI 与官方专用渲染浏览器（chrome-headless-shell）。可用 REMOTION_BROWSER_EXECUTABLE 指定本机浏览器。Remotion 使用官方许可证：https://www.remotion.dev/license' }
   }
   job(id: string): MediaJob { const job = this.jobs.get(mediaId(id)); if (!job) throw new MediaError('任务不存在或 DSH 已重启。工程仍保留，请检查成品后重新操作。', 'JOB_NOT_FOUND'); return structuredClone(job.view) }
   private logLine(job: RunningJob, rawLine: string, truncated = false): void {
@@ -223,7 +252,7 @@ export class MediaWorkbench {
       })
     })
   }
-  private cli(): string { return join(this.runtime, 'node_modules', this.engine === 'hyperframes' ? 'hyperframes/bin/hyperframes.mjs' : '@remotion/cli/remotion-cli.js') }
+  private cli(): string { return join(this.packageDir(), this.engine === 'hyperframes' ? HYPERFRAMES_CLI : 'remotion-cli.js') }
   async start(kind: MediaJob['kind'], id?: string, revision?: unknown): Promise<MediaJob> {
     if (this.disposed) throw new MediaError('插件已卸载，请重新加载。', 'PLUGIN_DISPOSED')
     const conflicts = (other: MediaJob['kind']) => other === kind || other === 'prepare' || kind === 'prepare'
@@ -231,7 +260,7 @@ export class MediaWorkbench {
     // Reserve before asynchronous checks so competing requests cannot both start.
     this.starting.add(kind)
     try {
-      if (kind !== 'prepare' && !(await this.environment()).ready) throw new MediaError('请先点击“准备渲染环境”，完成首次下载。', 'ENV_NOT_READY')
+      if (kind !== 'prepare' && !(await this.environment()).ready) throw new MediaError('请先点击“准备渲染环境”并等待检查完成。', 'ENV_NOT_READY')
       const snapshot = kind === 'prepare' ? undefined : await this.store.snapshot(mediaId(id), revision)
       if (snapshot) projectSources(snapshot.project, this.engine)
       if (this.disposed) throw new MediaError('插件已卸载，请重新加载。', 'PLUGIN_DISPOSED')
@@ -242,7 +271,7 @@ export class MediaWorkbench {
           projectId: snapshot?.project.id,
           revision: snapshot?.project.revision,
           state: 'running',
-          stage: kind === 'prepare' ? '下载环境' : '准备修订快照',
+          stage: kind === 'prepare' ? '准备渲染环境' : '准备修订快照',
           stageCode: kind === 'prepare' ? 'init' : 'snapshot',
           lines: [],
         },
@@ -272,10 +301,12 @@ export class MediaWorkbench {
           this.setStage(job, 'ffmpeg', '检查 FFmpeg'); await this.run(job, 'ffmpeg', ['-version'], this.runtime)
           this.setStage(job, 'ffprobe', '检查 FFprobe'); await this.run(job, 'ffprobe', ['-version'], this.runtime)
         }
-        const dependencies = this.engine === 'hyperframes' ? { hyperframes: MEDIA_VERSIONS.hyperframes, gsap: MEDIA_VERSIONS.gsap } : { '@remotion/cli': MEDIA_VERSIONS.remotion, remotion: MEDIA_VERSIONS.remotion, react: '18.3.1', 'react-dom': '18.3.1' }
-        await writeFile(join(this.runtime, 'package.json'), JSON.stringify({ private: true, dependencies }))
-        this.setStage(job, 'install', '下载官方依赖')
-        await this.run(job, process.execPath, [resolveNpmCli(), 'install', '--ignore-scripts', '--no-audit', '--no-fund', '--registry=https://registry.npmjs.org'], this.runtime)
+        if (!this.installed) {
+          const dependencies = this.engine === 'hyperframes' ? { hyperframes: MEDIA_VERSIONS.hyperframes, gsap: MEDIA_VERSIONS.gsap } : { '@remotion/cli': MEDIA_VERSIONS.remotion, remotion: MEDIA_VERSIONS.remotion, react: '18.3.1', 'react-dom': '18.3.1' }
+          await writeFile(join(this.runtime, 'package.json'), JSON.stringify({ private: true, dependencies }))
+          this.setStage(job, 'install', '下载官方依赖')
+          await this.run(job, process.execPath, [resolveNpmCli(), 'install', '--ignore-scripts', '--no-audit', '--no-fund', '--registry=https://registry.npmjs.org'], this.runtime)
+        }
         this.setStage(job, 'verify-cli', '检查官方环境')
         await this.run(job, process.execPath, [this.cli(), ...(this.engine === 'hyperframes' ? ['--version'] : ['versions'])], this.runtime)
         this.setStage(job, 'browser', '检查或下载 Chrome')
@@ -315,7 +346,7 @@ export class MediaWorkbench {
           }
         }
         const browserPath = await this.browserFile(resolvedBrowser)
-        await writeFile(join(this.runtime, 'ready.json'), JSON.stringify({ version: MEDIA_VERSIONS[this.engine], browserPath, ...(this.engine === 'hyperframes' ? { prerequisites: 2 } : {}) }))
+        await writeFile(join(this.runtime, 'ready.json'), JSON.stringify({ version: MEDIA_VERSIONS[this.engine], browserPath, ...(this.engine === 'hyperframes' ? { prerequisites: 2, installed: !!this.installed } : {}) }))
       } else if (snapshot) {
         const p = snapshot.project
         projectDir = await this.store.path(p.id)
@@ -328,8 +359,14 @@ export class MediaWorkbench {
         for (const [file, content] of Object.entries(projectSources(p, this.engine))) { await mkdir(dirname(join(dir, file)), { recursive: true }); await writeFile(join(dir, file), content) }
         if (this.engine === 'hyperframes') await writeFile(join(dir, 'meta.json'), JSON.stringify({ id: job.view.id, name: p.title, createdAt: p.updated }))
         await writeFile(join(dir, 'loopback.cjs'), LOOPBACK)
-        await symlink(join(this.runtime, 'node_modules'), join(dir, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir')
-        if (this.engine === 'hyperframes') { await mkdir(join(dir, 'vendor'), { recursive: true }); await copyFile(join(this.runtime, 'node_modules/gsap/dist/gsap.min.js'), join(dir, 'vendor/gsap.min.js')) }
+        // A shared host installation can contain unrelated plugins. Use the CLI by
+        // absolute path and copy GSAP without linking that whole tree into a preview.
+        if (!this.installed) await symlink(join(this.runtime, 'node_modules'), join(dir, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir')
+        if (this.engine === 'hyperframes') {
+          const gsap = this.installed ? join(this.installed, CARRIED_GSAP) : join(this.runtime, 'node_modules/gsap/dist/gsap.min.js')
+          await mkdir(join(dir, 'vendor'), { recursive: true })
+          await copyFile(gsap, join(dir, 'vendor/gsap.min.js'))
+        }
         if (job.view.kind === 'preview') {
           const port = await freePort(), url = `http://127.0.0.1:${port}/`
           this.setStage(job, 'preview-start', '启动官方预览')
@@ -587,7 +624,7 @@ export class MediaWorkbench {
   }
 }
 export function installMediaWorkbench(ctx: any, engine: MediaEngine): MediaWorkbench {
-  const workbench = new MediaWorkbench(engine)
+  const workbench = new MediaWorkbench(engine, undefined, engine === 'hyperframes' ? { installed: installedHyperframes() } : undefined)
   const disposers: Array<() => void> = [() => workbench.dispose()]
   let cleaned = false
   const cleanup = () => {
@@ -618,7 +655,7 @@ export function installMediaWorkbench(ctx: any, engine: MediaEngine): MediaWorkb
     for (const action of ['project', 'render']) {
       const dispose = ctx.tools?.register({
         name: engine + '_' + action,
-        description: action === 'project' ? '创建或读取本插件受管理视频工程，列出模板与环境。不会自动安装依赖或渲染。' : '准备官方渲染环境、启动预览/MP4任务、查询进度或取消。工程保存在 DSH 本地数据目录；首次准备环境会下载依赖。',
+        description: action === 'project' ? '创建或读取本插件受管理视频工程，列出模板与环境。不会自动安装依赖或渲染。' : '准备官方渲染环境、启动预览/MP4任务、查询进度或取消。工程保存在 DSH 本地数据目录。准备环境时会按需下载依赖。',
         parameters: { type: 'object', properties: { action: { type: 'string', enum: action === 'project' ? ['list', 'create', 'get', 'update'] : ['prepare', 'preview', 'render', 'job', 'cancel'] }, id: { type: 'string' }, revision: { type: 'number' }, job: { type: 'string' }, fields: { type: 'object', properties: { template: { type: 'string', enum: ['title', 'product', 'slideshow'] }, title: { type: 'string' }, body: { type: 'string' }, format: { type: 'string', enum: ['landscape', 'portrait', 'square'] }, duration: { type: 'number' } }, required: ['template', 'title', 'body', 'format', 'duration'] } }, required: ['action'] },
         output: {
           schema: { type: 'object', additionalProperties: true },

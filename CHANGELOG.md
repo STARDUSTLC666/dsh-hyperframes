@@ -1,5 +1,12 @@
 # 更新记录
 
+## 0.15.1 (2026-12-26)
+
+- 工作台会复用随插件安装的 HyperFrames 0.9.77 和内置的 GSAP 3.15.0，跳过重复安装。版本不匹配、缺少 CLI 或 GSAP 时仍按原流程下载。感谢 [@scao7](https://github.com/scao7) 提交 [#7](https://github.com/STARDUSTLC666/dsh-hyperframes/pull/7)。
+- 预览和导出直接调用已安装的 CLI，仅复制所需的 GSAP 文件。工作台仍会检查 FFmpeg、FFprobe 和渲染浏览器，离线使用前可设置 `HYPERFRAMES_BROWSER_PATH` 指向本机浏览器。
+- The workbench reuses HyperFrames 0.9.77 and its bundled GSAP 3.15.0 when available. Missing files or a version mismatch trigger the usual installation. Preview and export run the CLI directly and copy only GSAP into the project.
+- Environment setup still checks FFmpeg, FFprobe and the rendering browser. Set `HYPERFRAMES_BROWSER_PATH` to a local browser before preparing the environment offline.
+
 ## 0.15.0 (2026-12-13)
 
 - 工程库首次打开可直接选择标题卡、产品介绍或图文轮播。导演台按导出的图文布局显示分镜，脚本默认展开，支持保存后直接添加素材。

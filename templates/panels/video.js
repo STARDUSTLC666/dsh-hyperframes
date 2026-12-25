@@ -422,8 +422,10 @@ function MediaDirectorConsole({
 
 function MediaEnvironment({ engine, environment, activeJob, job, busy, start, t }) {
   return h('section', { className: 'media-environment card', 'data-dsh-card': '' },
-    h('h3', { 'data-dsh-serif': '' }, t('渲染环境', 'Render environment') + (environment.ready ? t(' · 已准备', ' · ready') : t(' · 首次需下载', ' · first download required'))),
-    h('p', { className: 'muted' }, t(environment?.hint, 'First use downloads the official CLI. ' + (engine === 'hyperframes' ? 'Windows uses the official rendering browser; other platforms reuse installed Chrome when available. FFmpeg and FFprobe must be in PATH.' : 'Downloads the official CLI and bundled chrome-headless-shell browser. Set REMOTION_BROWSER_EXECUTABLE to use a custom browser. Remotion retains its official license.'))),
+    h('h3', { 'data-dsh-serif': '' }, t('渲染环境', 'Render environment') + (environment.ready ? t(' · 已准备', ' · ready') : environment.installed ? t(' · 待检查', ' · check required') : t(' · 首次需下载', ' · first download required'))),
+    h('p', { className: 'muted' }, t(environment?.hint, engine === 'hyperframes'
+      ? (environment?.installed ? 'Using the installed official CLI and GSAP. ' : 'First use downloads the official CLI. ') + 'Windows uses the official rendering browser. Other platforms reuse installed Chrome when available. Set HYPERFRAMES_BROWSER_PATH to use a local browser. FFmpeg and FFprobe must be in PATH.'
+      : 'Downloads the official CLI and bundled chrome-headless-shell browser. Set REMOTION_BROWSER_EXECUTABLE to use a custom browser. Remotion retains its official license.')),
     engine === 'remotion' && h('p', null, h('a', { href: 'https://www.remotion.dev/license', target: '_blank', rel: 'noreferrer' }, t('查看 Remotion 使用许可证', 'Read the Remotion license'))),
     h(W.Button, { variant: 'primary', icon: 'refresh', 'aria-busy': activeJob && job?.kind === 'prepare' ? 'true' : undefined, disabled: busy || activeJob, onClick: () => start('prepare') }, environment?.ready ? t('重新检查 / 修复环境', 'Check / repair environment') : t('准备渲染环境', 'Prepare render environment')));
 }

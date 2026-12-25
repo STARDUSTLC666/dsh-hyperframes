@@ -50,7 +50,7 @@ Search the local project list and sort by newest update, oldest update or natura
 
 Tool text includes project and job ids. Use the returned job id with `action: job` or `action: cancel`. Saved projects survive a restart; running processes do not resume.
 
-准备环境会分别检查 PATH 中的 FFmpeg 与 FFprobe，再下载官方依赖；只有全部通过才标记就绪。可用 `HYPERFRAMES_BROWSER_PATH` 指向已有渲染浏览器，跳过浏览器下载。桌面启动前设置环境变量并重启 DSH；插件只把必要环境传给渲染器，模型和邮箱密钥不传入。自动选择时 Windows 仍优先使用专用 headless-shell。
+准备环境会分别检查 PATH 中的 FFmpeg 与 FFprobe，再检查官方依赖。已有匹配版本的 HyperFrames 和随附 GSAP 时跳过 npm 安装。只有全部检查通过才标记就绪。可用 `HYPERFRAMES_BROWSER_PATH` 指向已有渲染浏览器，跳过浏览器下载。桌面启动前设置环境变量并重启 DSH；插件只把必要环境传给渲染器，模型和邮箱密钥不传入。自动选择时 Windows 仍优先使用专用 headless-shell。
 
 Preparation checks both FFmpeg and FFprobe. Configure an existing renderer through HYPERFRAMES_BROWSER_PATH before launching DSH. Explicit paths are validated; failed prerequisites never create a ready stamp.
 
