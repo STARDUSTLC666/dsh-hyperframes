@@ -1,5 +1,16 @@
 # 更新记录
 
+## 0.15.2 (2026-12-26)
+
+- 编辑冲突时可对比最新工程并保留本地修改。同一个字段两边都改过时会请你确认，合并后仍由你决定何时保存。工程已被移除时，可把文字和设置保留为新草稿，素材需要重新添加。
+- 修复快速拖动时间线时定位不准、切换工程后误显示旧预览、连续输入丢失和任务结束后按钮一直不可用的问题。
+- 修复取消预览或导出后进程尚未停止就释放工作台的问题。预览提前退出会提示失败，已经成功保存的成片不会被误标为已取消。
+- 保存、归档和回收时核对工程版本。临时读取失败不会被当成工程损坏。工程备份链接会校验版本，防止下载到其他窗口刚修改的内容。
+- 新上传的素材与新成片记录 SHA-256，下载和备份时检查内容。旧工程继续兼容，缺少摘要的旧文件只能校验大小。修复 HTTPS 代理下的主机名与默认端口识别，拒绝不完整的上传。
+- Compare conflicting edits, keep local changes until you choose to save, and prevent stale preview and timeline updates.
+- Wait for cancelled jobs to exit before cleanup. Check project revisions and verify newly saved media on download. Existing files without digests remain readable.
+- 继续使用 HyperFrames 0.9.77 和 GSAP 3.15.0。
+
 ## 0.15.1 (2026-12-26)
 
 - 工作台会复用随插件安装的 HyperFrames 0.9.77 和内置的 GSAP 3.15.0，跳过重复安装。版本不匹配、缺少 CLI 或 GSAP 时仍按原流程下载。感谢 [@scao7](https://github.com/scao7) 提交 [#7](https://github.com/STARDUSTLC666/dsh-hyperframes/pull/7)。

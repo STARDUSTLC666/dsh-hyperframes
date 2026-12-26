@@ -52,7 +52,7 @@ export declare class MediaWorkbench {
     private execute;
     cancel(id: string): MediaJob;
     dispose(): void;
-    private guard;
+    private readonly downloads;
     fetch(request: Request): Promise<Response>;
 }
 export declare function installMediaWorkbench(ctx: any, engine: MediaEngine): MediaWorkbench;
