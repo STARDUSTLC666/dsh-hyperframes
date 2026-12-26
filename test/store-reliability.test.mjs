@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, mkdir, writeFile, readFile, readdir, rename, symlink, lstat, rm } from 'node:fs/promises'
+import { mkdtemp, mkdir, writeFile, readFile, readdir, rename, symlink, lstat, rm, realpath } from 'node:fs/promises'
 import { createHash, randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -167,4 +167,22 @@ test('render-only edits cannot replace content without changing the revision', a
   assert.equal(rendered.revision, 2)
   assert.equal(rendered.title, edited.title)
   assert.equal(rendered.renders[0].revision, 1)
+})
+
+test('an aliased data root accepts resolved browser paths, but not links beneath that root', async t => {
+  const { root } = await fixture(t)
+  const real = join(root, 'data-real'), alias = join(root, 'data-link')
+  await mkdir(real)
+  await junction(real, alias)
+  const store = new MediaStore('hyperframes', alias)
+  const runtime = join(alias, 'runtime')
+  await mkdir(runtime)
+  const file = join(runtime, 'chrome-headless-shell.exe')
+  await writeFile(file, 'browser fixture')
+  await store.checkPath(file)
+  await store.checkPath(await realpath(file))
+  const link = join(alias, 'other-runtime')
+  await junction(runtime, link)
+  await assert.rejects(store.checkPath(join(link, 'chrome-headless-shell.exe')), { code: 'STORAGE_UNSAFE' })
+  await assert.rejects(store.checkPath(root), { code: 'STORAGE_UNSAFE' })
 })

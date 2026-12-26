@@ -90,10 +90,14 @@ export class MediaStore {
     return dir
   }
   async checkPath(path: string): Promise<void> {
-    const rel = relative(this.root, path)
-    if (rel === '..' || rel.startsWith('..' + sep) || isAbsolute(rel)) throw unsafe()
-    const base = await realpath(this.root), actual = await realpath(path)
-    if (relative(resolve(base, rel), actual) !== '') throw unsafe()
+    // macOS /var and Windows short paths can name the same data root as
+    // realpath(root). The renderer passes a canonical executable path, while
+    // projects use the configured spelling. Do not allow redirects below it.
+    const base = await realpath(this.root)
+    const outside = (rel: string) => rel === '..' || rel.startsWith('..' + sep) || isAbsolute(rel)
+    let rel = relative(this.root, path)
+    if (outside(rel)) rel = relative(base, path)
+    if (outside(rel) || relative(resolve(base, rel), await realpath(path)) !== '') throw unsafe()
   }
   private parseRecord(id: string, raw: string): MediaProject {
     let p: MediaProject
