@@ -1,5 +1,10 @@
 # 更新记录
 
+## 0.15.3 (2026-12-27)
+
+- 修复 DSH 0.3.0-rc.3 启动时更新组件读取未注入的 root 导致的崩溃。服务端和网页端均兼容 Cordis 4.1 和 4.2。
+- Update the host and browser hooks to @stardustlc/dsh-updates 0.2.13 to avoid reading an undeclared root service on Cordis 4.2.
+
 ## 0.15.2 (2026-12-26)
 
 - 编辑冲突时可对比最新工程并保留本地修改。同一个字段两边都改过时会请你确认，合并后仍由你决定何时保存。工程已被移除时，可把文字和设置保留为新草稿，素材需要重新添加。
