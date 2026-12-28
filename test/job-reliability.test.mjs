@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtemp, mkdir, readdir, rm, writeFile, readFile, symlink } from 'node:fs/promises'
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -17,25 +17,29 @@ async function until(fn) {
     await delay(10)
   }
 }
-async function fixture(t) {
+async function fixture(t, engine = 'hyperframes') {
   const root = await mkdtemp(join(tmpdir(), 'dsh-job-'))
-  const w = new MediaWorkbench('hyperframes', root)
+  const w = new MediaWorkbench(engine, root, engine === 'remotion' ? { installed: join(root, 'host-hyperframes') } : undefined)
   t.after(async () => {
     w.dispose()
     await until(() => ![...w.jobs.values()].some(j => j.view.state === 'running'))
     await rm(root, { recursive: true, force: true })
   })
   const p = await w.store.create({ template: 'title', title: 'Fixture', body: 'Video', format: 'landscape', duration: 3 })
-  const browserPath = join(w.runtime, 'chrome-headless-shell.exe'), version = MEDIA_VERSIONS.hyperframes
+  const browserPath = join(w.runtime, 'chrome-headless-shell.exe'), version = MEDIA_VERSIONS[engine]
   const stamp = join(w.runtime, 'ready.json'), runs = join(await w.store.path(p.id), 'runs')
-  const pkg = join(w.runtime, 'node_modules/hyperframes'), gsap = join(w.runtime, 'node_modules/gsap/dist')
-  await mkdir(join(pkg, 'bin'), { recursive: true })
-  await mkdir(gsap, { recursive: true })
-  await writeFile(join(gsap, 'gsap.min.js'), 'fixture')
+  const pkg = join(w.runtime, 'node_modules', engine === 'remotion' ? '@remotion/cli' : 'hyperframes')
+  await mkdir(pkg, { recursive: true })
+  if (engine === 'hyperframes') {
+    const gsap = join(w.runtime, 'node_modules/gsap/dist')
+    await mkdir(join(pkg, 'bin'))
+    await mkdir(gsap, { recursive: true })
+    await writeFile(join(gsap, 'gsap.min.js'), 'fixture')
+  }
   await writeFile(join(pkg, 'package.json'), JSON.stringify({ version }))
   await writeFile(browserPath, 'fixture')
-  await writeFile(stamp, JSON.stringify({ version, browserPath, prerequisites: 2 }))
-  const cli = join(pkg, 'bin/hyperframes.mjs')
+  await writeFile(stamp, JSON.stringify({ version, browserPath, prerequisites: engine === 'hyperframes' ? 2 : undefined }))
+  const cli = join(pkg, engine === 'remotion' ? 'remotion-cli.js' : 'bin/hyperframes.mjs')
   await writeFile(cli, 'process.exit(0)')
   const start = kind => w.start(kind, p.id, p.revision)
   const finish = async job => { await until(() => w.job(job.id).state !== 'running'); return w.job(job.id) }
@@ -44,6 +48,37 @@ async function fixture(t) {
   }
   return { w, p, root, stamp, runs, cli, start, finish, fakeRender }
 }
+
+test('Remotion upgrades preserve the private CLI, legacy stamp and hashless MP4s alongside verified renders', async t => {
+  const { w, p, runs, cli, start, finish } = await fixture(t, 'remotion')
+  const env = await w.environment()
+  assert.equal(env.ready, true)
+  assert.equal(env.installed, false)
+  const legacy = { id: randomUUID(), revision: p.revision, created: p.updated, bytes: video.length }
+  await mkdir(join(runs, legacy.id), { recursive: true })
+  await writeFile(join(runs, legacy.id, 'final.mp4'), video)
+  await writeFile(join(await w.store.path(p.id), 'project.json'), JSON.stringify({ ...p, renders: [legacy] }))
+  await writeFile(cli, `
+    const assert = require('node:assert/strict'), fs = require('node:fs')
+    assert.deepEqual(process.argv.slice(2, 5), ['render', 'src/index.jsx', 'ManagedVideo'])
+    assert.equal(process.argv[process.argv.indexOf('--chrome-mode') + 1], 'headless-shell')
+    assert.equal(fs.realpathSync('node_modules/@remotion/cli/remotion-cli.js'), fs.realpathSync(__filename))
+    fs.copyFileSync('../${legacy.id}/final.mp4', process.argv[5])
+  `)
+  const result = await finish(await start('render'))
+  assert.equal(result.state, 'done', result.stage)
+  const [current, previous] = (await w.store.get(p.id)).renders
+  assert.deepEqual(previous, legacy)
+  assert.equal(current.sha256, createHash('sha256').update(video).digest('hex'))
+  assert.deepEqual(await readdir(join(runs, result.id)), ['final.mp4'])
+  for (const render of [previous, current]) {
+    const url = 'http://dsh.test' + w.route + '?kind=mp4&id=' + p.id + '&render=' + render.id
+    const response = await w.fetch(new Request(url, { headers: { range: 'bytes=4-7' } }))
+    assert.equal(response.status, 206)
+    assert.equal(await response.text(), 'ftyp')
+  }
+  assert.ok((await w.environment()).ready)
+})
 
 test('an early clean exit of the foreground preview is a failure, never a completed preview', async t => {
   const { start, finish, runs } = await fixture(t)

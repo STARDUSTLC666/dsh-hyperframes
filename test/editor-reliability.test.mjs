@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 
 const bundle = readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8')
+const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
 const settle = () => new Promise(resolve => setImmediate(resolve))
 const project = (id = 'a', revision = 1, fields = {}) => ({
   id, revision, title: 'Project ' + id, template: 'title', duration: 8, body: 'Original body',
@@ -34,7 +35,7 @@ const change = (tree, key, value) => field(tree, key).onChange({ target: { value
 
 // Render the real bundle but leave shared button/field primitives unexpanded.
 // Each component owns its effects, hook slots and unmount cleanup.
-async function fixture(t, initial = list()) {
+async function fixture(t, initial = list(), locale) {
   let entry, view, slots = [], directorSlots = [], active, cursor, pending
   const calls = [], responses = new Map(), timers = new Map(), listeners = {}
   const respond = (action, value) => {
@@ -92,7 +93,7 @@ async function fixture(t, initial = list()) {
     return tree
   }
   function render() {
-    const tree = draw(view, {}, slots)
+    const tree = draw(view, { locale }, slots)
     return { ...tree, children: [tree.props.actions, ...tree.children] }
   }
   function director() {
@@ -118,6 +119,50 @@ async function fixture(t, initial = list()) {
   await settle()
   return { render, director, form, open, close, respond, hold, calls, timers, listeners }
 }
+
+test('the environment panel and prepare steps match the packaged renderer', async t => {
+  const hyperframes = pkg.name === 'dsh-hyperframes'
+  const prepare = { id: 'setup', state: 'running', kind: 'prepare', stageCode: 'verify-cli', lines: [] }
+  const initial = { ...list([], [prepare]), environment: { ready: false, installed: hyperframes } }
+  const f = await fixture(t, initial, { getSnapshot: () => ({ active: 'en' }) })
+  f.render().props.tabs.onChange('environment')
+  const page = f.render()
+  const progress = find(page, n => n.props.role === 'progressbar').props
+  assert.equal(progress['aria-valuenow'], hyperframes ? 4 : 3)
+  assert.equal(progress['aria-valuemax'], hyperframes ? 6 : 4)
+  const panel = find(page, n => n.type?.name === 'MediaEnvironment')
+  const tree = panel.type(panel.props)
+  const hint = find(tree, n => n.props.className === 'muted').children[0]
+  const license = find(tree, n => n.props.href === 'https://www.remotion.dev/license')
+  if (hyperframes) {
+    assert.match(hint, /installed official CLI and GSAP/)
+    assert.match(hint, /HYPERFRAMES_BROWSER_PATH/)
+    assert.equal(license, undefined)
+    f.respond('list', { ...initial, environment: { ready: false, installed: false } })
+    f.listeners.focus()
+    await settle()
+    const fresh = find(f.render(), n => n.props.role === 'progressbar').props
+    assert.equal(fresh['aria-valuenow'], 5)
+    assert.equal(fresh['aria-valuemax'], 7)
+  } else {
+    assert.match(hint, /REMOTION_BROWSER_EXECUTABLE/)
+    assert.doesNotMatch(hint, /GSAP|HYPERFRAMES|FFprobe/)
+    assert.ok(license)
+  }
+})
+
+test('editable downloads target this engine and the opened revision', async t => {
+  const f = await fixture(t)
+  f.respond('get', project('a', 7))
+  await f.open()
+  f.render().props.tabs.onChange('exports')
+  const panel = find(f.render(), n => n.type?.name === 'MediaExports')
+  const link = find(panel.type(panel.props), n => n.props.href?.includes('kind=source'))
+  const url = new URL(link.props.href)
+  assert.equal(url.pathname, '/api/' + pkg.name + '/workbench')
+  assert.equal(url.searchParams.get('id'), 'a')
+  assert.equal(url.searchParams.get('revision'), '7')
+})
 
 test('simultaneous title, body and duration edits survive switching between director and form', async t => {
   const f = await fixture(t)

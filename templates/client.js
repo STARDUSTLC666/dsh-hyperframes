@@ -86,8 +86,10 @@ window.__ModuleLoader__.load({ id: 'dsh-__ENGINE__', factory: require => {
             ? { prepare: ['init', 'ffmpeg', 'ffprobe', 'install', 'verify-cli', 'browser', 'browser-download'], preview: ['snapshot', 'preview-start', 'preview-ready'], render: ['snapshot', 'lint', 'render', 'done'] }
             : { prepare: ['init', 'install', 'verify-cli', 'browser'], preview: ['snapshot', 'preview-start', 'preview-ready'], render: ['snapshot', 'render', 'done'] };
         const stageNameToCode = { '下载环境': 'init', '检查 FFmpeg': 'ffmpeg', '检查 FFprobe': 'ffprobe', '下载官方依赖': 'install', '检查官方环境': 'verify-cli', '检查或下载 Chrome': 'browser', '准备修订快照': 'snapshot', '启动官方预览': 'preview-start', '官方预览已就绪': 'preview-ready', '检查合成': 'lint', '渲染 MP4': 'render', '已完成': 'done' };
-        const jobStepOf = step => {
-            const steps = jobSteps[step?.kind] || [];
+        const jobStepOf = (step, environment) => {
+            const steps = engine === 'hyperframes' && environment?.installed && step?.kind === 'prepare'
+                ? jobSteps.prepare.filter(code => code !== 'install')
+                : jobSteps[step?.kind] || [];
             const code = step?.stageCode || stageNameToCode[step?.stage] || (/^下载专用渲染浏览器/.test(step?.stage || '') ? 'browser-download' : '');
             const index = steps.indexOf(code);
             return { index: index < 0 ? 0 : index, total: steps.length || 1 };
@@ -128,7 +130,7 @@ window.__ModuleLoader__.load({ id: 'dsh-__ENGINE__', factory: require => {
                 setFields(current => ({ ...current, ...changes }));
                 setDirty(true);
             }
-            const t = (zh, en) => lang === 'en' ? en : zh, activeJob = job?.state === 'running', running = busy || activeJob && job.kind !== 'prepare' && job.projectId === project?.id, jobStep = jobStepOf(job);
+            const t = (zh, en) => lang === 'en' ? en : zh, activeJob = job?.state === 'running', running = busy || activeJob && job.kind !== 'prepare' && job.projectId === project?.id, jobStep = jobStepOf(job, environment);
 // Update protection: dsh-__ENGINE__
 __stardustUpdatesGuard(React, "dsh-__ENGINE__", { dirty, busy: busy || activeJob, retainOnClose: true });
 

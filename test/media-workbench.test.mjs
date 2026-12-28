@@ -452,10 +452,13 @@ test('run() line-buffers chunked UTF-8 stdout, ignores trailing stderr in browse
   assert.ok(job.view.lines.includes('中文日志'), 'split UTF-8 chunks reconstruct cleanly')
   assert.equal(job.view.lines.some(l => l.includes('__DSH_BROWSER_PATH__=')), false)
 
-  const timedJob = { controller: new AbortController(), abortReason: 'timeout', view: { id: '00000000-0000-0000-0000-000000000002', kind: 'render', state: 'running', stage: '', lines: [] } }
-  const running = w.run(timedJob, process.execPath, ['-e', 'setInterval(()=>{},1000)'], root)
-  setTimeout(() => timedJob.controller.abort(), 30)
-  await assert.rejects(running, err => err.code === 'JOB_TIMEOUT' && /超时/.test(err.message))
+  // Abort a running child only after its first line. Directory setup can exceed a fixed delay under load.
+  w.logLine = (job, line) => { if (line === 'ready') job.controller.abort() }
+  for (const [abortReason, code, message] of [['timeout', 'JOB_TIMEOUT', /超时/], ['user', 'JOB_CANCELLED', /取消/]]) {
+    const runningJob = { controller: new AbortController(), abortReason, view: { id: '00000000-0000-0000-0000-000000000002', kind: 'render', state: 'running', stage: '', lines: [] } }
+    const running = w.run(runningJob, process.execPath, ['-e', "console.log('ready');setTimeout(()=>{},5000)"], root)
+    await assert.rejects(running, err => err.code === code && message.test(err.message))
+  }
 })
 
 test('HyperFrames pages use system font fallback without unresolved local font families', async t => {

@@ -1,5 +1,12 @@
 # 更新记录
 
+## 0.15.5 (2026-12-29)
+
+- 使用预装 CLI 时，准备进度不再计入下载依赖的步骤。清理损坏工程时，能区分普通文件与不安全的符号链接。
+- Skip the install step in progress reports for a preinstalled CLI. Distinguish files from unsafe symlinks when cleaning up damaged projects.
+- 同步视频工作台的共享源码和回归测试。单独检出仓库时也会核对共享文件摘要。
+- Check vendored sources and regression tests against a shared manifest even in a standalone checkout.
+
 ## 0.15.4 (2026-12-29)
 
 - 升级共享更新组件至 0.2.14。在支持按包名筛选的 DSH 上，周期检查只读取受管插件，减少空闲时的主线程停顿。见 [dsh-suite#3](https://github.com/STARDUSTLC666/dsh-suite/issues/3)。

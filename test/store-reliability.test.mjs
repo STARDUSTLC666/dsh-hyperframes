@@ -146,6 +146,14 @@ test('an I/O failure cannot cause a healthy project to be trashed as corrupt', a
   assert.equal(attempted, false)
 })
 
+test('a plain file named like a project is not a corrupt directory or a symlink', async t => {
+  const { store, root } = await fixture(t, { trashPath: async () => assert.fail('unexpected trash request') })
+  const id = randomUUID(), file = join(root, 'projects', id)
+  await writeFile(file, 'keep')
+  await assert.rejects(store.trashCorrupted([{ id }]), { code: 'STORAGE_UNSAFE', message: /损坏工程目录/ })
+  assert.equal(await readFile(file, 'utf8'), 'keep')
+})
+
 test('the Linux trash fallback does not touch a replacement directory after a failed native move', { skip: process.platform !== 'linux' }, async t => {
   const { root, dir } = await fixture(t)
   const prior = { PATH: process.env.PATH, XDG_DATA_HOME: process.env.XDG_DATA_HOME }

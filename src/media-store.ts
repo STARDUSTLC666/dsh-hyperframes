@@ -267,7 +267,7 @@ export class MediaStore {
           if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') continue
           throw error
         }
-        if (!info.isDirectory()) throw unsafe()
+        if (info.isSymbolicLink()) throw unsafe()
         if (!info.isDirectory()) throw new MediaError('清理目标必须是损坏工程目录。', 'STORAGE_UNSAFE')
         await this.checkPath(dir)
         if (!candidate.archived) releases.push(await lock(dir))
