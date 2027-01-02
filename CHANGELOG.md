@@ -1,5 +1,10 @@
 # 更新记录
 
+## 0.15.6 (2027-01-02)
+
+- 搜索归档后可只整理匹配的工程。确认清单显示工程编号、时间和修订号，每次最多 100 项。新归档的工程不会被顺带移走。清单内有工程已恢复或变更时整批停止，请核对后再试。
+- Move only the matching archived projects to the Recycle Bin. Review IDs, timestamps and revisions for up to 100 items per batch. Newly archived projects stay untouched. If a selected project changed or was restored, the entire batch stops for review.
+
 ## 0.15.5 (2026-12-29)
 
 - 使用预装 CLI 时，准备进度不再计入下载依赖的步骤。清理损坏工程时，能区分普通文件与不安全的符号链接。
